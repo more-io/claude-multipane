@@ -59,7 +59,7 @@ On EVERY sync, for every pane (MacBook and Mini) with `ahead > 0`, read the
 age of its oldest unmerged commit:
 
 ```bash
-git -C "${WT}_paneN" log --reverse --format=%ct "$M"..HEAD | head -1   # epoch of the oldest ahead commit
+git -C "${WT}_paneN" log --no-merges --reverse --format=%ct "$M"..HEAD | head -1   # epoch of the oldest ahead commit (merge commits from earlier syncs don't count)
 ```
 
 Older than 24 h → name it in the sync summary AND send the pane a node-msg
