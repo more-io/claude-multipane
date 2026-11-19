@@ -51,8 +51,53 @@ Below, `M` = `<main-branch>`, `WT` = `<main-worktree>`, `N` iterates `1..<pane-c
 - Use `git -C <path>` throughout — never `cd` into a worktree.
 - **Be precise about which pane is dirty** — name the modified files so the user can decide.
 
+## Stale unmerged work (Tobias, 19.11.2026: "Sowas zukünftig verhindern")
+
+pane6 held eight finished #1885 commits from 16.11. for three days; meanwhile
+other panes changed the same docs and the merge turned into a conflict.
+On EVERY sync, for every pane (MacBook and Mini) with `ahead > 0`, read the
+age of its oldest unmerged commit:
+
+```bash
+git -C "${WT}_paneN" log --reverse --format=%ct "$M"..HEAD | head -1   # epoch of the oldest ahead commit
+```
+
+Older than 24 h → name it in the sync summary AND send the pane a node-msg
+task: merge develop, resolve, test, report for the merge into develop the
+same day. Never resolve another pane's content conflict yourself; abort the
+merge and hand it back.
+
 ## When to abort
 
 - Conflict during a merge → STOP, report the pane + conflict markers, leave the merge in progress.
 - The integration worktree itself has uncommitted changes → STOP, ask the user.
 - Network failure during fetch → retry once, otherwise report.
+
+## Mac mini panes are part of "all panes" (Tobias, 04.10.2026)
+
+"Nach einem Bump alle Panes in sync, und vor der Nightly" means BOTH machines.
+After the MacBook panes above, run the same flow on the Mac mini over ssh:
+
+```bash
+ssh macmini1 'cd ~/Developer; for d in fourlater_mm_pane1 fourlater_mm_pane2 fourlater_mm_pane3 fourlater_mm_pane4 fourlater_mm_pane5 fourlater_mm_pane6; do
+  git -C $d fetch -q origin
+  b=$(git -C $d rev-parse --abbrev-ref HEAD)
+  echo "$d ($b): dirty=$(git -C $d status --porcelain | grep -v "^??" | wc -l | tr -d " ") behind=$(git -C $d rev-list --count HEAD..origin/develop) ahead=$(git -C $d rev-list --count origin/develop..HEAD)"
+done'
+```
+
+Then merge `origin/develop` (not a local `develop` ref, which is stale there)
+with `--no-ff` into every clean pane. Rules that differ from the MacBook:
+
+- The mini panes often carry commits that reached develop as CHERRY-PICKS
+  (different SHAs, same subject). Those conflict on merge. Resolve toward
+  develop (`-X theirs`) ONLY after checking that every ahead commit's subject
+  exists in `origin/develop`; afterwards `git diff --stat origin/develop` must
+  be empty. A `-X theirs` merge can still duplicate a block that was auto-merged
+  (mm-pane6, 04.10.2026): if the diff is not empty, take develop's file.
+- A pane with genuinely unmerged commits is NOT overridden; report it (mm-pane5
+  on 04.10.2026 held four docs commits from 01.10.).
+- Untracked files that develop meanwhile tracks block the merge; move them to
+  `~/Developer/<pane>-untracked-backup-<date>/`, never delete.
+- Same two times as the MacBook: right after a bump, and every evening before
+  the nightlies (MacBook 03:00, mini 04:30).
