@@ -139,6 +139,9 @@ fi
 # TTS status (green=on, red=off)
 if [ -f "$HOME/.claude/tts-enabled" ]; then
     output+=" $(printf '\033[32mTTS:ON\033[0m')"
+elif [ -f "$HOME/.claude/tts-remote" ]; then
+    # Mac stumm, die Jarvis-App liest weiter vor (27.11.2026)
+    output+=" $(printf '\033[33mTTS:APP\033[0m')"
 else
     output+=" $(printf '\033[31mTTS:OFF\033[0m')"
 fi
